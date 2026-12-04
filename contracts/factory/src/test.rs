@@ -15,7 +15,11 @@ fn setup() -> (
     Address,
 ) {
     let env = Env::default();
-    env.mock_all_auths();
+    // The grantor's auth for create_schedule is required two calls deep
+    // (test -> factory -> vesting-core), not at the root invocation, so
+    // the real transaction must carry an explicit auth entry scoped to
+    // vesting-core's create_schedule call for this to work on-chain.
+    env.mock_all_auths_allowing_non_root_auth();
 
     let core_id = env.register(VestingCore, ());
     let core_client = VestingCoreClient::new(&env, &core_id);
