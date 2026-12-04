@@ -1,0 +1,30 @@
+[package]
+name = "vesting-core-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+soroban-sdk = { version = "28", features = ["testutils"] }
+vesting-core = { path = "../contracts/vesting-core", features = ["testutils"] }
+
+# Fuzz binaries must unwind on a genuine finding (a panic from an unexpected
+# overflow or wrong result) rather than abort, so the harness can report it.
+[profile.release]
+debug = 1
+debug-assertions = true
+overflow-checks = true
+
+[[bin]]
+name = "fuzz_vested_amount"
+path = "fuzz_targets/fuzz_vested_amount.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

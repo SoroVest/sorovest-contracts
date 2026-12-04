@@ -7,7 +7,7 @@
 #![no_std]
 
 mod error;
-mod math;
+pub mod math;
 mod storage;
 pub mod types;
 
