@@ -1,0 +1,26 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "deployedAt": "2026-12-08",
+  "deployer": "GBL4NJVESFGY5GC4QGBQQ2LUQOSDA3E4UEZTAUS2FYZDZUYS74ZBMVEY",
+  "contracts": {
+    "vesting-core": {
+      "contractId": "CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S",
+      "wasmHash": "156ea1bf1d22bf5b874964419dbe8f2de000f0aeb110c84a15f9b895ab13fdb6"
+    },
+    "factory": {
+      "contractId": "CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB",
+      "wasmHash": "924735bb802ca859f25e4540556f74c277a727a0c9adfd622e83a44ff86ab81a"
+    },
+    "registry": {
+      "contractId": "CB4UJSFBEEQ6PPLK7S2Q523XP6L7E3ZT6SGDBDAABFL4CSSGZN7DWAPF",
+      "wasmHash": "ae32297a80d5b0d4f607169c00991c587b7c57f98c31a19f0ff28bb9a5c3820b",
+      "admin": "GBL4NJVESFGY5GC4QGBQQ2LUQOSDA3E4UEZTAUS2FYZDZUYS74ZBMVEY",
+      "trustedRecorders": [
+        "CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S",
+        "CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB"
+      ]
+    }
+  },
+  "notes": "Registry is initialized and both vesting-core and factory are added as trusted recorders at the admin level, but as of this deployment neither vesting-core nor factory nor the SDK actually call record_schedule anywhere in their code — the registry is administratively ready but not yet wired into the create-schedule flow. schedules_by_grantor/schedules_by_beneficiary will return empty until that integration is added."
+}

@@ -75,6 +75,18 @@ cd contracts/<name> && stellar contract build
 cargo test --workspace
 ```
 
+## Deployed Contracts (Testnet)
+
+| Contract | Contract ID |
+|---|---|
+| `vesting-core` | `CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S` |
+| `factory` | `CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB` |
+| `registry` | `CB4UJSFBEEQ6PPLK7S2Q523XP6L7E3ZT6SGDBDAABFL4CSSGZN7DWAPF` |
+
+Network: Soroban Testnet (`Test SDF Network ; September 2015`). Deployed 2026-12-08. Wasm hashes and the registry's admin/trusted-recorder config are recorded in [`docs/deployments/testnet.json`](docs/deployments/testnet.json).
+
+**Known gap:** the registry is initialized with `vesting-core` and `factory` as trusted recorders, but neither contract (nor the SDK) currently calls `record_schedule` anywhere — the registry is administratively ready but not yet wired into the create-schedule flow, so `schedules_by_grantor`/`schedules_by_beneficiary` will return empty until that integration is added.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
