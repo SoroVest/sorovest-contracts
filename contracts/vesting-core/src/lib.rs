@@ -14,6 +14,7 @@ pub mod types;
 #[cfg(test)]
 mod test;
 
+use registry::VestingRegistryClient;
 use soroban_sdk::{contract, contractimpl, token, Address, Env};
 
 pub use error::ContractError;
@@ -25,7 +26,12 @@ pub struct VestingCore;
 #[contractimpl]
 impl VestingCore {
     /// Create a new vesting schedule and escrow `total_amount` of `token`
-    /// into this contract, debited from `grantor`.
+    /// into this contract, debited from `grantor`. Records the schedule in
+    /// `registry` (the deployed `VestingRegistry` contract address) so the
+    /// grantor/beneficiary can later be looked up via
+    /// `schedules_by_grantor`/`schedules_by_beneficiary` — this contract
+    /// must already be a trusted recorder on that registry (see
+    /// `VestingRegistry::add_recorder`), or this call fails.
     ///
     /// Requires `grantor.require_auth()`. Returns the new schedule's id.
     pub fn create_schedule(
@@ -38,6 +44,7 @@ impl VestingCore {
         cliff_duration: u64,
         vesting_duration: u64,
         revocable: bool,
+        registry: Address,
     ) -> Result<u64, ContractError> {
         grantor.require_auth();
 
@@ -58,8 +65,8 @@ impl VestingCore {
         );
 
         let schedule = VestingSchedule {
-            grantor,
-            beneficiary,
+            grantor: grantor.clone(),
+            beneficiary: beneficiary.clone(),
             token,
             total_amount,
             start_time,
@@ -73,6 +80,14 @@ impl VestingCore {
 
         let schedule_id = storage::next_schedule_id(&env);
         storage::set_schedule(&env, schedule_id, &schedule);
+
+        VestingRegistryClient::new(&env, &registry).record_schedule(
+            &env.current_contract_address(),
+            &grantor,
+            &beneficiary,
+            &schedule_id,
+        );
+
         Ok(schedule_id)
     }
 
@@ -111,6 +126,12 @@ impl VestingCore {
     /// this instant is frozen (still claimable by the beneficiary), and the
     /// remaining unvested balance is returned to the grantor immediately.
     /// Requires `grantor.require_auth()`.
+    ///
+    /// Does not touch the registry: `VestingRegistry` only ever records
+    /// that a schedule id exists for a grantor/beneficiary pair (it has no
+    /// "unrecord"/revoked-state concept), so a revoked schedule still
+    /// appears in `schedules_by_grantor`/`schedules_by_beneficiary` — callers
+    /// use `get_schedule(id).revoked` to see its current state.
     pub fn revoke(env: Env, schedule_id: u64) -> Result<i128, ContractError> {
         let mut schedule =
             storage::get_schedule(&env, schedule_id).ok_or(ContractError::ScheduleNotFound)?;

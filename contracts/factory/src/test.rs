@@ -1,3 +1,4 @@
+use registry::{VestingRegistry, VestingRegistryClient};
 use soroban_sdk::{
     testutils::Address as _,
     token::{Client as TokenClient, StellarAssetClient},
@@ -13,12 +14,14 @@ fn setup() -> (
     VestingCoreClient<'static>,
     TokenClient<'static>,
     Address,
+    VestingRegistryClient<'static>,
 ) {
     let env = Env::default();
-    // The grantor's auth for create_schedule is required two calls deep
-    // (test -> factory -> vesting-core), not at the root invocation, so
-    // the real transaction must carry an explicit auth entry scoped to
-    // vesting-core's create_schedule call for this to work on-chain.
+    // The grantor's auth for create_schedule is required three calls deep
+    // (test -> factory -> vesting-core), and vesting-core's own call into
+    // the registry is deeper still, so the real transaction must carry
+    // explicit auth entries scoped to each nested call for this to work
+    // on-chain.
     env.mock_all_auths_allowing_non_root_auth();
 
     let core_id = env.register(VestingCore, ());
@@ -34,12 +37,25 @@ fn setup() -> (
     let token_client = TokenClient::new(&env, &token_id);
     StellarAssetClient::new(&env, &token_id).mint(&token_admin, &1_000_000_000);
 
-    (env, factory_client, core_client, token_client, token_admin)
+    let registry_id = env.register(VestingRegistry, ());
+    let registry_client = VestingRegistryClient::new(&env, &registry_id);
+    let registry_admin = Address::generate(&env);
+    registry_client.initialize(&registry_admin);
+    registry_client.add_recorder(&registry_admin, &core_id);
+
+    (
+        env,
+        factory_client,
+        core_client,
+        token_client,
+        token_admin,
+        registry_client,
+    )
 }
 
 #[test]
 fn batch_creates_one_schedule_per_grant() {
-    let (env, factory, core, token, funder) = setup();
+    let (env, factory, core, token, funder, registry) = setup();
     let grantor = Address::generate(&env);
     let b1 = Address::generate(&env);
     let b2 = Address::generate(&env);
@@ -65,7 +81,13 @@ fn batch_creates_one_schedule_per_grant() {
         },
     ];
 
-    let ids = factory.batch_create_schedules(&core.address, &grantor, &token.address, &grants);
+    let ids = factory.batch_create_schedules(
+        &core.address,
+        &grantor,
+        &token.address,
+        &grants,
+        &registry.address,
+    );
     assert_eq!(ids.len(), 2);
 
     let s1 = core.get_schedule(&ids.get(0).unwrap());
@@ -79,21 +101,32 @@ fn batch_creates_one_schedule_per_grant() {
 
     // all funds were pulled from the grantor into escrow
     assert_eq!(token.balance(&grantor), 0);
+
+    // both grants were recorded in the registry under the same grantor
+    assert_eq!(registry.schedules_by_grantor(&grantor).len(), 2);
+    assert_eq!(registry.schedules_by_beneficiary(&b1).len(), 1);
+    assert_eq!(registry.schedules_by_beneficiary(&b2).len(), 1);
 }
 
 #[test]
 fn rejects_empty_batch() {
-    let (env, factory, core, token, _funder) = setup();
+    let (env, factory, core, token, _funder, registry) = setup();
     let grantor = Address::generate(&env);
     let grants = vec![&env];
 
-    let err = factory.try_batch_create_schedules(&core.address, &grantor, &token.address, &grants);
+    let err = factory.try_batch_create_schedules(
+        &core.address,
+        &grantor,
+        &token.address,
+        &grants,
+        &registry.address,
+    );
     assert_eq!(err, Err(Ok(FactoryError::EmptyBatch)));
 }
 
 #[test]
 fn rejects_batch_over_max_size() {
-    let (env, factory, core, token, funder) = setup();
+    let (env, factory, core, token, funder, registry) = setup();
     let grantor = Address::generate(&env);
     token.transfer(&funder, &grantor, &1_000_000);
 
@@ -109,6 +142,12 @@ fn rejects_batch_over_max_size() {
         });
     }
 
-    let err = factory.try_batch_create_schedules(&core.address, &grantor, &token.address, &grants);
+    let err = factory.try_batch_create_schedules(
+        &core.address,
+        &grantor,
+        &token.address,
+        &grants,
+        &registry.address,
+    );
     assert_eq!(err, Err(Ok(FactoryError::BatchTooLarge)));
 }
