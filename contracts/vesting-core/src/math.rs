@@ -155,6 +155,19 @@ mod test {
     }
 
     #[test]
+    fn near_max_duration_does_not_panic() {
+        // Regression test for a fuzz-harness bug (not a production bug):
+        // vesting_duration at u64::MAX is a legitimate, if extreme,
+        // create_schedule input (duration isn't capped). Confirms the
+        // production math handles it via saturating_add without panicking,
+        // both before the cliff and once fully vested.
+        let env = Env::default();
+        let s = schedule(&env, 1_000, 0, u64::MAX - 1, u64::MAX);
+        assert_eq!(vested_amount(&s, 0).unwrap(), 0);
+        assert_eq!(vested_amount(&s, u64::MAX).unwrap(), 1_000);
+    }
+
+    #[test]
     fn large_amount_does_not_overflow() {
         let env = Env::default();
         // A realistic upper bound: ~170 undecillion base units, well under

@@ -39,7 +39,11 @@ fuzz_target!(|input: Input| {
     let vesting_duration = input.vesting_duration_raw.max(1);
     // cliff_duration must be <= vesting_duration per create_schedule's
     // validation — clamp so this target only explores reachable states.
-    let cliff_duration = input.cliff_duration % (vesting_duration + 1);
+    // `saturating_add` guards the case where vesting_duration is already
+    // u64::MAX (a legitimate, if extreme, create_schedule input) — a plain
+    // `+ 1` there panics on overflow in the harness itself, which is a bug
+    // in this fuzz target, not in the production math it's exercising.
+    let cliff_duration = input.cliff_duration % vesting_duration.saturating_add(1).max(1);
 
     let schedule = VestingSchedule {
         grantor: Address::generate(&env),
