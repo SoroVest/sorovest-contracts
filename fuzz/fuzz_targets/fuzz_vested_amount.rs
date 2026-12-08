@@ -33,7 +33,13 @@ fuzz_target!(|input: Input| {
     let env = Env::default();
 
     // total_amount: any non-negative value, including near i128::MAX.
-    let total_amount = input.total_amount_raw.unsigned_abs() as i128;
+    // `unsigned_abs() as i128` looks sufficient but isn't: i128::MIN's
+    // magnitude (2^127) doesn't fit back into i128 (max 2^127 - 1), so the
+    // `as i128` cast silently wraps around to a *negative* i128 for that one
+    // input — defeating the whole point of unsigned_abs() for exactly the
+    // value it was meant to handle. `checked_abs()` returns None only for
+    // i128::MIN, so map that single case to i128::MAX instead of wrapping.
+    let total_amount = input.total_amount_raw.checked_abs().unwrap_or(i128::MAX);
     // vesting_duration must be > 0 — the contract itself rejects 0 at
     // create_schedule time, so clamp here to only fuzz valid schedules.
     let vesting_duration = input.vesting_duration_raw.max(1);

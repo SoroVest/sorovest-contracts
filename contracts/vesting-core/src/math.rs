@@ -168,6 +168,23 @@ mod test {
     }
 
     #[test]
+    fn near_i128_max_amount_fully_vested_does_not_go_negative() {
+        // Regression test for a fuzz-HARNESS bug (not a production bug): the
+        // harness derived total_amount via `total_amount_raw.unsigned_abs()
+        // as i128`, which wraps around to a negative value for the single
+        // input total_amount_raw == i128::MIN (its magnitude, 2^127, doesn't
+        // fit back into i128). That's not a value create_schedule could ever
+        // produce — it always validates total_amount > 0 — but this test
+        // confirms production math handles a legitimately huge total_amount
+        // (i128::MAX, what the fixed harness now clamps to instead) correctly
+        // in the "past end_time, return total_amount in full" branch using
+        // the exact start_time/cliff/duration/now the fuzzer found.
+        let env = Env::default();
+        let s = schedule(&env, i128::MAX, 150_323_855_360, 0, 1);
+        assert_eq!(vested_amount(&s, u64::MAX).unwrap(), i128::MAX);
+    }
+
+    #[test]
     fn large_amount_does_not_overflow() {
         let env = Env::default();
         // A realistic upper bound: ~170 undecillion base units, well under
