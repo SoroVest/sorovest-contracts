@@ -5,22 +5,28 @@
   "deployer": "GBL4NJVESFGY5GC4QGBQQ2LUQOSDA3E4UEZTAUS2FYZDZUYS74ZBMVEY",
   "contracts": {
     "vesting-core": {
-      "contractId": "CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S",
-      "wasmHash": "156ea1bf1d22bf5b874964419dbe8f2de000f0aeb110c84a15f9b895ab13fdb6"
+      "contractId": "CAN2TXFFP2ZNPKM2TZAPC73AFMAZ75SRNGGWXVGKMW7K5GIMILMDNKYQ",
+      "wasmHash": "d643e640dd385eb3a2fed28c37c8c1c227ab2b869a540a3ccb3b1694f80a2bb8"
     },
     "factory": {
-      "contractId": "CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB",
-      "wasmHash": "924735bb802ca859f25e4540556f74c277a727a0c9adfd622e83a44ff86ab81a"
+      "contractId": "CAUCEMUYELIGG3EGF6PJ7EDBLNFID5P5DD7PUW3AV622R7V3GN6IFWPB",
+      "wasmHash": "0aa20c57eb29038f3af38ec0087dcb8a13d298d57076c16469c3ce0fb25c5558"
     },
     "registry": {
       "contractId": "CB4UJSFBEEQ6PPLK7S2Q523XP6L7E3ZT6SGDBDAABFL4CSSGZN7DWAPF",
       "wasmHash": "ae32297a80d5b0d4f607169c00991c587b7c57f98c31a19f0ff28bb9a5c3820b",
       "admin": "GBL4NJVESFGY5GC4QGBQQ2LUQOSDA3E4UEZTAUS2FYZDZUYS74ZBMVEY",
       "trustedRecorders": [
+        "CAN2TXFFP2ZNPKM2TZAPC73AFMAZ75SRNGGWXVGKMW7K5GIMILMDNKYQ",
+        "CAUCEMUYELIGG3EGF6PJ7EDBLNFID5P5DD7PUW3AV622R7V3GN6IFWPB"
+      ],
+      "staleTrustedRecorders": [
         "CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S",
         "CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB"
       ]
     }
   },
-  "notes": "Registry is initialized and both vesting-core and factory are added as trusted recorders at the admin level, but as of this deployment neither vesting-core nor factory nor the SDK actually call record_schedule anywhere in their code — the registry is administratively ready but not yet wired into the create-schedule flow. schedules_by_grantor/schedules_by_beneficiary will return empty until that integration is added."
+  "supersedes": "The 2026-12-08 initial deployment of vesting-core (CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S) and factory (CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB) had registry trust wired up administratively, but neither contract actually called registry.record_schedule anywhere, so schedules_by_grantor/schedules_by_beneficiary always returned empty. This deployment adds that cross-contract call to create_schedule (now taking a `registry: Address` argument) and redeploys vesting-core and factory with the fix. registry's own wasm is unchanged (same hash, same address) since its source didn't change. The old vesting-core/factory addresses are listed under staleTrustedRecorders — they are still trusted on-chain (registry has no remove-then-verify step run against them) but are dead/unused; new integrations should use the addresses under `contracts` above, not the stale ones.",
+  "verifiedEndToEnd": "A real create_schedule call was made against the new vesting-core (grantor=deployer, beneficiary=a fresh unfunded testnet keypair, token=native testnet XLM, schedule id 0), then registry.schedules_by_grantor(deployer) and schedules_by_beneficiary(that keypair) were queried live on-chain and both returned [0] — confirming the registry integration actually works end-to-end, not just in unit tests.",
+  "knownLimitation": "vesting-core's wasm transitively exports registry's contract functions (add_recorder, record_schedule, etc.), and factory's wasm transitively exports both vesting-core's and registry's functions. This is a known Soroban artifact of importing another contract crate as a path dependency to use its generated Client type (factory already exhibited this with vesting-core before this change) — it does not grant any extra privilege, since each exported function still only operates on that specific deployed instance's own isolated storage, but it does mean e.g. invoking `add_recorder` directly on the factory contract address is possible (and harmless/a no-op in practice, since factory's own instance storage was never initialized with a registry admin)."
 }

@@ -79,13 +79,13 @@ cargo test --workspace
 
 | Contract | Contract ID |
 |---|---|
-| `vesting-core` | `CCI3XINKRG6HHKZJIWIAHYDJ4DQTTTKYHUK2NCMENK74ALWBFFGVZZ4S` |
-| `factory` | `CB6ETKZACFK43LOP2L2P6J5MCC3RZX3XVI6EYHGG4RF2GMHE3C4X32HB` |
+| `vesting-core` | `CAN2TXFFP2ZNPKM2TZAPC73AFMAZ75SRNGGWXVGKMW7K5GIMILMDNKYQ` |
+| `factory` | `CAUCEMUYELIGG3EGF6PJ7EDBLNFID5P5DD7PUW3AV622R7V3GN6IFWPB` |
 | `registry` | `CB4UJSFBEEQ6PPLK7S2Q523XP6L7E3ZT6SGDBDAABFL4CSSGZN7DWAPF` |
 
-Network: Soroban Testnet (`Test SDF Network ; September 2015`). Deployed 2026-12-08. Wasm hashes and the registry's admin/trusted-recorder config are recorded in [`docs/deployments/testnet.json`](docs/deployments/testnet.json).
+Network: Soroban Testnet (`Test SDF Network ; September 2015`). Redeployed 2026-12-08 (`vesting-core`/`factory` only — `registry`'s address and wasm are unchanged). Wasm hashes and the registry's admin/trusted-recorder config are recorded in [`docs/deployments/testnet.json`](docs/deployments/testnet.json).
 
-**Known gap:** the registry is initialized with `vesting-core` and `factory` as trusted recorders, but neither contract (nor the SDK) currently calls `record_schedule` anywhere — the registry is administratively ready but not yet wired into the create-schedule flow, so `schedules_by_grantor`/`schedules_by_beneficiary` will return empty until that integration is added.
+`create_schedule` now takes a `registry: Address` argument and calls `registry.record_schedule` as part of the same transaction, so `schedules_by_grantor`/`schedules_by_beneficiary` are live — verified end-to-end on-chain (a real `create_schedule` call followed by both registry queries actually returning the new schedule id, not just a passing unit test). The previous deployment's addresses had the registry trust wired up administratively but no code path ever called it, so those lookups always returned empty; see `docs/deployments/testnet.json` for the full history.
 
 ## License
 
