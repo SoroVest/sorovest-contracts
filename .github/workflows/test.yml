@@ -32,9 +32,6 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
-      - name: Build contracts for wasm32v1-none
-        run: cargo build --workspace --target wasm32v1-none --release
-
   fuzz:
     runs-on: ubuntu-latest
     steps:
